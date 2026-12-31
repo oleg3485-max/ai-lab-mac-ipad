@@ -1,55 +1,41 @@
-# AI LAB: Mac + iPad
+# AI LAB: local Muse 30B cluster on Mac, iPad and iPhone
 
-A small experimental project exploring pipeline-style language-model computation across a MacBook Pro and an iPad connected by cable. It reports results from physical devices, rather than treating their memory as one pooled allocation.
+AI LAB is an experimental local-inference project that distributes a language model across Apple devices. It uses authenticated application-level pipeline parallelism, not a single pooled RAM allocation or a native distributed MLX collective. Bionic provides the local chat/programming interface; the separate AI LAB runtime performs inference.
 
-## How this project was built
+## Physical hardware and model placement
 
-I wanted to find out whether my iPad could run part of a language model alongside my MacBook Pro. I did not write the project code by hand. I described the goal in everyday language, chose which devices to use, shared test results, and approved experiments.
+| Device | Role | Transformer layers |
+|---|---|---:|
+| MacBook Pro, 24 GiB unified memory | Coordinator; embedding, first pipeline stage, final LM head and sampling | 24 |
+| iPad Pro M5 | Second pipeline stage | 18 |
+| iPhone 15 Pro Max, A17 Pro | Third pipeline stage | 10 |
+| MacBook Air M2, 8 GB | Management and monitoring only; not an inference rank | 0 |
+| **Total** | **Three inference ranks** | **52** |
 
-I used ChatGPT to discuss the design, interpret logs, and prepare instructions. A local AI coding agent I call Dot wrote and revised the project code, ran tests on my devices, and collected the results. AI tools also helped prepare this documentation.
+Model: Meta Muse-Glimmer-1.5-30B, local MLX INT4 conversion. The measured profile caps context at 320 tokens and output at 128; LOW reasoning mode is used. Devices retain their own layers and KV data. Resource admission, memory-pressure, thermal and swap monitoring remain active. Each rank must pass independently; nominal summed device RAM is not an allocation limit. No cloud model is used for inference.
 
-The project uses existing models and libraries. I did not train the underlying models. Their authors and licenses are listed separately. The measurements below come from my own hardware setup. I welcome independent attempts to reproduce them.
+## Latest measured baselines (31 December 2026)
 
-## Experimental architecture
+- **670110 SSE R1 (GOLDEN STABLE 1.0):** 4/4 completed responses to EOS using the baseline local runtime; prior 8/8 responses over two automatically transitioned sessions. The separately preserved baseline is the rollback version.
+- **670112 (experimental KV-prefix candidate):** Two independent physical runs gave 4/4 EOS each (8/8 total). The first run verified 52/52 resident layers, zero transformer-layer reloads, exact output token parity (295/295) for four matched prompts, cleanup and automatic rollback; the second run also verified strict-zero cleanup but did not initially complete rollback because a phone inventory assertion encountered changed candidate telemetry files (PHONE_MUSE_ACTIVE/IDLE). The prior 670110 endpoint was subsequently recovered and verified through a controlled rollback. This candidate is not the default deployment. API tests are not equivalent to independent verification of a Bionic GUI interaction.
+- Prefix caching reuses the authenticated exact common prefix of consecutive prompt token IDs. An authenticated per-session lifecycle and verified unanimous commit/fallback protect against incorrect prefix reuse; arbitrary multi-dialogue isolation has not yet been independently qualified. Cold start and steady-state decode rate were not improved in the initial candidate run.
 
-For Muse 30B build 540018, the Mac handled embeddings, layers 0–39 (4 resident, 36 streamed), and the final output head. The iPad held layers 40–51 (12 resident). Each device maintained its own KV cache. Activations and decisions traveled over one authenticated application-level TCP connection. This is not a native MLX collective or pooled unified RAM.
+| Metric | Baseline 670110 | KV candidate 670112 |
+|---|---:|---:|
+| Cold time to first generated token | 43.051 s | 43.937 s |
+| Mean of three warm times to first generated token | 12.442 s | 4.878 s |
+| Approx. steady-state decode rate | 1.66 tokens/s | 1.64 tokens/s |
+| Matched outputs | 4/4 EOS | 4/4 EOS |
+| Layer placement | 24+18+10 | 24+18+10 |
 
-    token -> Mac embedding -> Mac L0–39 -> TCP -> iPad L40–51
-               ^                                     |
-               +------- next token <- Mac head <- TCP
+The warm TTFT improvement is approximately 60.8%, not a 2.55× improvement in generation speed. Some generated tokens are hidden reasoning, so time to **first visible text** is different and longer. The test corpus is deliberately small; no broad quality, commercial production readiness, independent replication or universal acceleration is claimed.
 
-### Observed configurations
+A second independent candidate run measured cold TTFT 44.036 s and warm TTFT 4.730, 4.528 and 5.316 s (mean 4.858 s), with 4/4 EOS. Exact token parity was measured for the first matched A/B run only.
 
-| Model | Build | Placement | Result |
-|---|---|---|---|
-| Qwen2.5-Coder-14B-Instruct 4-bit | 540002 | 24+24 of 48 layers, context 512 | Short arithmetic response 42, EOS; about 8.23 decode tokens/s |
-| Muse-Glimmer-1.5-30B MLX 4-bit | 540018 | 40+12 of 52 layers, context cap 20 | 16 raw-completion tokens, 0.10388 decode tokens/s; stopped at limit, no EOS |
-| Muse-Glimmer-1.5-30B MLX 4-bit | 540022 CAP28 | 40+12 of 52 layers; 28+12 resident, 12 Mac layers streamed | 16 raw-completion tokens, 0.24462 decode tokens/s; stopped at limit, no EOS |
-| Muse-Glimmer-1.5-30B MLX 4-bit | 540023 | 40+12 of 52 layers; 171-token official chat-template prefix | First token ID 328 matched an independent full-prefix reference; one-token limit, no EOS |
+## Project and provenance
 
-The Muse prompt was `6*7=`. Exact generated text:
+The owner selected hardware, specified the goal and approved experiments. ChatGPT/Dot supported implementation, auditing and documentation; a local Qwen coding model assisted with code proposals that were independently verified rather than accepted blindly. Existing model authors and upstream libraries retain their own rights and credits. The owner did not train the underlying model.
 
-    42
-    6*8=48
-    6*9=54
-    6*
+The repository does not ship model weights, tokenizers, credentials, signing assets, local deployment configuration, raw device logs, or internal proprietary application binaries. Review each model and library's applicable license and usage conditions before obtaining them. See THIRD_PARTY_NOTICES.md.
 
-The Coder result was a very short example and must not be extrapolated to long generations. The two configurations are different models and cannot be compared for speed directly.
-
-### Subsequent physical results (30 December 2026)
-
-The 540021/540022 residency series used the same arithmetic prompt and 16 output tokens. Four successive Mac resident-layer caps (16, 20, 24 and 28) passed. At CAP28, 40 transformer layers were resident across the two devices (28 Mac, 12 iPad), with 12 streamed on the Mac. The observed decode rate was 0.244618 tokens/s, approximately 2.355× the 540018 baseline in these configurations; this is not an isolated causal measurement. Both devices reported zero MLX active/cache after cleanup.
-
-Build 540023 then completed a fresh 52/52-layer prefill of a new 171-token chat-template prefix on the two devices. All 104 KV arrays, 202,048 logits, and 6,708 attention check records passed the prescribed numerical checks. The first generated token was ID 328 (` to`), matching the independent reference. The Mac measured 158.91 s for the validated first-token step after residency preparation; iPad validated mathematical operations accounted for 134.75 s. This is a validation-mode result, not a practical chat speed benchmark. The run deliberately stopped at one token without EOS; a complete natural-language response and sustained chat decode have **not** yet been demonstrated in this build. See RESULTS.md for the performance series and validation details.
-
-## Failures and limits
-
-Build 540016 stopped before MODEL_GO although transport probing completed. Build 540017 reached MODEL_GO, then stopped during weight residency preparation under resource protection; no generation occurred. Swap growth was observed after the stop, but its precise cause is not established. Build 540018 was the first recorded uninterrupted Muse dual-device result in this project. It used per-descriptor F_NOCACHE and fewer resident Mac layers; that combination does not establish a causal effect of either change alone.
-
-No independent replication is claimed. The results do not establish a world first, universal speedup, production readiness, pooled physical memory, or native distributed MLX collective. See RESULTS.md.
-
-## Release scope
-
-This alpha contains the documented experimental baseline and a newly written, model-free Swift transport demonstration: a Mac command-line client, an iPad SwiftUI listener, and shared authenticated framing code. The synthetic calculation sends [2, 4], adds [1, 2], and returns [3, 6]. This is not a language-model forward. The Mac package built and passed three loopback tests from a clean copy; the iPad source passed SDK typechecking, but has not been installed or run on physical hardware. Original architecture-specific model code is excluded because its complete provenance and portable integration have not been independently cleared. No model weights, original device-management controller, credentials, raw logs, signing assets, or private laboratory history are included. The demonstration is not equivalent to the original measured binaries; see SETUP.md for the reproduction limits.
-
-The project owner has not selected a reuse license for the project's own materials. No permission to reuse them is granted here. Third-party model and library terms are separate.
+This project currently has no owner-selected reuse license; public access does not grant permission to reuse the owner's code. This release includes six exact source excerpts from the 670112 candidate (see [SOURCE_SCOPE.md](SOURCE_SCOPE.md) and [SHA256SUMS](SHA256SUMS)). Three use only Apple frameworks and passed a local Swift typecheck; three integrate MLX and internal types not supplied here. This is not a complete deployable application and does not contain the GOLDEN 670110 runtime. The earlier [model-free transport example and historical alpha](https://github.com/oleg3485-max/ai-lab-mac-ipad/tree/2bcf298865177425e252bd6b053bf3f1c8bc456b) remain in Git history, not in this release's working tree.

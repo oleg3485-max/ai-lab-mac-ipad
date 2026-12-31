@@ -1,9 +1,7 @@
-# Security and safety
+# Security and deployment boundaries
 
-This is experimental code and documentation, not a production deployment. Do not expose model or transport endpoints to the public internet. Use a dedicated local test process; never bypass platform permissions, authentication, resource admission, cancellation, or application signing.
+Research source only; no production or public endpoint security review is claimed. The full runtime is not included. Do not expose local inference or device-management endpoints to the public internet.
 
-Use fresh scoped credentials for each experiment and keep them outside version control. Bind the test to the verified cable route. Do not reuse old grants. Stop on peer loss, timeout, resource pressure, swap growth, or abnormal temperature. Never deliberately hang a GPU operation without an independent verified recovery path.
+Use freshly scoped distinct per-rank credentials, authenticated device identities, a verified local cable route, independent physical admission, numerical and resource checks, and bounded cancellation and cleanup. An authenticated protocol is not necessarily encrypted; never assume these excerpts are sufficient for network security. Do not disable or bypass model resource guards, platform permissions, memory-pressure, swap, thermal monitoring or signing.
 
-Report suspected leaks privately to the project owner through GitHub's supported private security-reporting mechanism if enabled. Do not include raw logs, keys, account details or device identifiers in public reports.
-
-No production or public-service security review is claimed.
+Do not publish raw logs, runtime authorization artifacts, device identifiers, local addresses, signing material, model files, private paths or personal data. Report suspected security problems privately to the repository owner.

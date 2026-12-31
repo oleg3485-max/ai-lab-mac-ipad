@@ -1,11 +1,10 @@
 .DS_Store
-.AppleDouble
-.LSOverride
 .git/
 .build/
 DerivedData/
+SourcePackages/
+**/xcuserdata/
 *.xcuserstate
-xcuserdata/
 *.mobileprovision
 *.p12
 *.pem
@@ -24,7 +23,10 @@ xcuserdata/
 *.app
 *.framework
 *.xcframework
-**/GRANT*.json
-**/APPROVAL*.json
+**/*GRANT*.json
+**/*APPROVAL*.json
+**/*AUTHORITY*.json
+**/*PAIR_KEY*.json
+**/*PRIVATE*
 **/*_USED.json
 **/private/

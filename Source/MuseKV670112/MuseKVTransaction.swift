@@ -1,0 +1,34 @@
+import Foundation
+import CryptoKit
+struct MuseKVTransaction {
+ enum Fault:Error{case identity,auth,replay,stale,shape,closed}
+ struct Proposal:Codable,Equatable {let epoch,requestID,priorRequestID,modelTemplateSHA,oldPromptSHA,newPromptSHA,prefixSHA:String;let offset,context:Int;let layout:[Int]}
+ struct Vote:Codable,Equatable {let proposalSHA:String;let rank:Int;let layers:[Int];let acceptedOffset:Int;let cachedOffset:Int}
+ struct Decision:Codable,Equatable {let proposalSHA:String;let committedOffset:Int;let voteSHAs:[String]}
+ struct Envelope:Codable {let body:Data;let mac:Data}
+ static func canon<T:Encodable>(_ x:T)throws->Data{let e=JSONEncoder();e.outputFormatting=[.sortedKeys,.withoutEscapingSlashes];return try e.encode(x)}
+ static func sha(_ d:Data)->String{SHA256.hash(data:d).map{String(format:"%02x",$0)}.joined()}
+ static func validSHA(_ x:String)->Bool{x.utf8.count==64 && x.utf8.allSatisfy{(48...57).contains($0)||(97...102).contains($0)}}
+ static func seal<T:Encodable>(_ x:T,key:SymmetricKey,domain:String)throws->Data{let raw=try canon(x);let m=Data(HMAC<SHA256>.authenticationCode(for:Data(domain.utf8)+raw,using:key));return try canon(Envelope(body:raw,mac:m))}
+ static func open<T:Codable>(_ raw:Data,key:SymmetricKey,domain:String,type:T.Type)throws->T{guard raw.count<8192 else{throw Fault.shape};let e=try JSONDecoder().decode(Envelope.self,from:raw);guard raw==(try canon(e)),HMAC<SHA256>.isValidAuthenticationCode(e.mac,authenticating:Data(domain.utf8)+e.body,using:key)else{throw Fault.auth};let x=try JSONDecoder().decode(type,from:e.body);guard e.body==(try canon(x))else{throw Fault.auth};return x}
+ static func tokenSHA(_ tokens:[Int32])throws->String{guard tokens.count<=320,tokens.allSatisfy({(0..<202048).contains($0)})else{throw Fault.shape};var d=Data();for token in tokens{var n=token.littleEndian;d.append(Data(bytes:&n,count:4))};return sha(d)}
+ static let groups=[Array(0..<24),Array(24..<42),Array(42..<52)]
+ private let proposal:Proposal,proposalSHA:String,keys:[Int:SymmetricKey],created:Double
+ private var votes:[Int:(Vote,Double,String)]=[:],committed=false
+ init(proposal:Proposal,key:SymmetricKey,now:Double)throws{try self.init(proposal:proposal,keys:[0:key,1:key,2:key],now:now)}
+ init(proposal:Proposal,keys:[Int:SymmetricKey],now:Double)throws{guard keys.keys.sorted()==[0,1,2], !proposal.epoch.isEmpty,!proposal.requestID.isEmpty,!proposal.priorRequestID.isEmpty,proposal.requestID != proposal.priorRequestID,proposal.layout==[24,18,10],proposal.context==320,(0...319).contains(proposal.offset),[proposal.modelTemplateSHA,proposal.oldPromptSHA,proposal.newPromptSHA,proposal.prefixSHA].allSatisfy(Self.validSHA),now.isFinite,now>=0 else{throw Fault.identity};self.proposal=proposal;self.proposalSHA=Self.sha(try Self.canon(proposal));self.keys=keys;self.created=now}
+ func signedProposal()throws->Data{try signedProposal(for:0)}
+ func signedProposal(for rank:Int)throws->Data{guard let key=keys[rank] else{throw Fault.identity};return try Self.seal(proposal,key:key,domain:"AI_LAB_KV_R2_PROPOSAL:")}
+ static func deriveKey(material:SymmetricKey,epoch:String,rank:Int)throws->SymmetricKey{guard !epoch.isEmpty,(0...2).contains(rank)else{throw Fault.identity};return SymmetricKey(data:Data(HMAC<SHA256>.authenticationCode(for:Data("AI_LAB_KV_R2_PAIRWISE:\(epoch):\(rank)".utf8),using:material)))}
+ static func prepareVote(_ raw:Data,key:SymmetricKey,rank:Int,epoch:String,requestID:String,priorRequestID:String,modelTemplateSHA:String,previous:[Int32],current:[Int32],localOffsets:[Int])throws->Data{
+  let p=try open(raw,key:key,domain:"AI_LAB_KV_R2_PROPOSAL:",type:Proposal.self)
+  guard (0...2).contains(rank),p.epoch==epoch,p.requestID==requestID,p.priorRequestID==priorRequestID,p.modelTemplateSHA==modelTemplateSHA,p.layout==[24,18,10],p.context==320,validSHA(p.modelTemplateSHA),validSHA(p.prefixSHA),p.oldPromptSHA==(try tokenSHA(previous)),p.newPromptSHA==(try tokenSHA(current)),(0...319).contains(p.offset),p.offset<current.count,p.offset<=previous.count,p.prefixSHA==(try tokenSHA(Array(current.prefix(p.offset)))) else{throw Fault.identity}
+  let offset=localOffsets.first ?? 0;let good=p.offset>0 && localOffsets.count==groups[rank].count && (previous.count...320).contains(offset) && localOffsets.allSatisfy{$0==offset} && previous.prefix(p.offset).elementsEqual(current.prefix(p.offset))
+  let vote=Vote(proposalSHA:sha(try canon(p)),rank:rank,layers:groups[rank],acceptedOffset:good ? p.offset:0,cachedOffset:good ? offset:0)
+  return try seal(vote,key:key,domain:"AI_LAB_KV_R2_VOTE:")
+ }
+ mutating func receiveVote(_ raw:Data,authenticatedRank:Int,now:Double)throws{guard !committed else{throw Fault.closed};guard now.isFinite,now>=created,now-created<2 else{throw Fault.stale};guard let key=keys[authenticatedRank]else{throw Fault.identity};let v=try Self.open(raw,key:key,domain:"AI_LAB_KV_R2_VOTE:",type:Vote.self);guard v.rank==authenticatedRank,(0...2).contains(v.rank),v.layers==Self.groups[v.rank],v.proposalSHA==proposalSHA,[0,proposal.offset].contains(v.acceptedOffset),(v.acceptedOffset==0 ? v.cachedOffset==0 : (v.cachedOffset>=v.acceptedOffset && v.cachedOffset<=320)) else{throw Fault.identity};guard votes[v.rank]==nil else{throw Fault.replay};votes[v.rank]=(v,now,Self.sha(raw))}
+ mutating func commit(now:Double)throws->Data?{try commitByRank(now:now)?[0]}
+ mutating func commitByRank(now:Double)throws->[Int:Data]?{guard !committed else{throw Fault.closed};guard now.isFinite,now>=created,now-created<2 else{throw Fault.stale};guard votes.count==3 else{return nil};guard votes.values.allSatisfy({now >= $0.1 && now-$0.1<2})else{throw Fault.stale};let offset=votes.values.allSatisfy{$0.0.acceptedOffset==proposal.offset} ? proposal.offset:0;let d=Decision(proposalSHA:proposalSHA,committedOffset:offset,voteSHAs:(0...2).map{votes[$0]!.2});let sealed=try Dictionary(uniqueKeysWithValues:keys.map{rank,key in (rank,try Self.seal(d,key:key,domain:"AI_LAB_KV_R2_COMMIT:"))});committed=true;return sealed}
+ static func verifyCommit(_ raw:Data,proposalRaw:Data,ownVoteRaw:Data,key:SymmetricKey,now:Double,receivedProposalAt:Double)throws->Int{guard now.isFinite,receivedProposalAt.isFinite,now>=receivedProposalAt,now-receivedProposalAt<2 else{throw Fault.stale};let p=try open(proposalRaw,key:key,domain:"AI_LAB_KV_R2_PROPOSAL:",type:Proposal.self);let v=try open(ownVoteRaw,key:key,domain:"AI_LAB_KV_R2_VOTE:",type:Vote.self);let d=try open(raw,key:key,domain:"AI_LAB_KV_R2_COMMIT:",type:Decision.self);let ps=sha(try canon(p));guard (0...2).contains(v.rank),v.proposalSHA==ps,d.proposalSHA==ps,d.voteSHAs.count==3,d.voteSHAs.allSatisfy(validSHA),d.voteSHAs[v.rank]==sha(ownVoteRaw),[0,p.offset].contains(d.committedOffset),d.committedOffset==0 || v.acceptedOffset==d.committedOffset else{throw Fault.identity};return d.committedOffset}
+}
