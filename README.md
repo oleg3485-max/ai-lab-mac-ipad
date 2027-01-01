@@ -1,5 +1,8 @@
 # AI LAB: local Muse 30B cluster on Mac, iPad and iPhone
 
+> **Gemma 4 Normal (680109/680110):** [verified source reference and physical benchmarks](https://github.com/oleg3485-max/ai-lab-mac-ipad/tree/gemma-normal-680110/gemma-normal). Separate branch; no Max profile or model weights are published. The Muse baseline below remains unchanged.
+
+
 AI LAB is an experimental local-inference project that distributes a language model across Apple devices. It uses authenticated application-level pipeline parallelism, not a single pooled RAM allocation or a native distributed MLX collective. Bionic provides the local chat/programming interface; the separate AI LAB runtime performs inference.
 
 ## Physical hardware and model placement
