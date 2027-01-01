@@ -1,0 +1,16 @@
+{
+  "README.md": "541bda158dca653b5670cf2b0e3b0ccb879e9b744744a92faef9324ea74193f4",
+  "benchmark.csv": "6663245ad40a2dfb1aab8c6028c820cf2bfdc3d1a32c8e9b597ca35b8b1c19e6",
+  "benchmark.json": "994be8baa9abad18307aaad3faa3b892fd88d87166139fbee79e4fde73dd1298",
+  "licenses/MLX-MIT.txt": "ccfab7ccb2ea306f71531c8ca77bb55507606cd90768b1e32b8b52ab5b48cf01",
+  "licenses/MLX-SWIFT-MIT.txt": "44326a4ea062241ae6fc26ee2ec90bdc81af7eb7b9d3966181b733fa69d42057",
+  "licenses/SWIFT-NUMERICS-APACHE-2.txt": "770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55",
+  "source/GemmaHead.swift": "82a3aba87080ddb2202f14b2b14cbd97fa26f860cdcb4a5b6fd2997f259a57f5",
+  "source/GemmaMath.swift": "bf4638569d5872d88dc72529bf6114e012c9f37a0fa2102f2deb3e60647cbe11",
+  "source/GemmaResident.swift": "810ae2253ff85c5b299392047a4f8c89ea573a6dbc7896909ac3c52617a3e866",
+  "source/GemmaSession.swift": "be828efb2c343ea8b75d7d3dcdc526b080cae4d81d5d141fc6a587574467cc96",
+  "source/GemmaTCPChannel.swift": "4eb9d853cefdfc4e1d3222242efdac4c0786a218464aef5828b114a9ec416554",
+  "source/GemmaWorkerApp.swift": "80c548886c2b3d655be8ed4cce7c05cf41459fa717a5a7d7ebd427380cdf46df",
+  "source/MacRunnerMax680120.swift": "a7f013f67f33fd890963e71d8af7791bd7cd5fd98716dc191abf81c9090ac1ab",
+  "source/mlx-metal-gemma-scoped.patch": "e0a977f946d8f1194fed5d8853705ecdd888e70c05006cd6d8ba850887e74216"
+}
