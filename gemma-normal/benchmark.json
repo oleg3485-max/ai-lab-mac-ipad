@@ -1,0 +1,108 @@
+{
+  "status": "Physical validation; Normal only",
+  "model": "Gemma 4 26B-A4B Instruct MLX INT4",
+  "hardware": {
+    "coordinator": "Apple M6 MacBook Pro, 24 GiB unified memory",
+    "worker": "iPad Pro M5, nominal 12 GB memory",
+    "transport": "direct wired USB-C link, authenticated TCP; not WAN",
+    "other_devices": "no compute"
+  },
+  "layout": {
+    "assigned": [
+      18,
+      12
+    ],
+    "resident": [
+      14,
+      12
+    ],
+    "streamed_pro": 4,
+    "total_transformer_layers": 30,
+    "context_total_cap": 320,
+    "output_cap": 128,
+    "thinking": false
+  },
+  "warm_session": {
+    "build": "680110",
+    "interface": "isolated local API; GUI warm not verified",
+    "one_placement": true,
+    "same_native_session": true,
+    "retained_resident_weights": true,
+    "isolated_per_turn_kv_reset": true,
+    "strict_zero_after_close": true,
+    "pro_peak_mlx_bytes": 7472947648,
+    "ipad_peak_mlx_bytes": 5645803706,
+    "minimum_guard_gib": 6.6042938232421875,
+    "software_pro_reserve_gib": 5.25,
+    "new_swapouts": 0,
+    "rows": [
+      {
+        "benchmark": "definition",
+        "generated_tokens_including_eot": 59,
+        "genuine_eot": true,
+        "stop_token_id": 106,
+        "native_ttft_seconds": 0.704584374994738,
+        "first_visible_api_seconds": 14.802894833002938,
+        "total_api_seconds": 27.8009702499985,
+        "decode_tokens_per_second": 4.64392795810351,
+        "median_decode_gap_ms": 213.86129166785395,
+        "physical_system_ssd_read_bytes_during_turn": 9428992,
+        "model_placement_seconds": 8.278416041677701,
+        "remote_layer_hashes": 708,
+        "independent_reference_boundary_checks": 9,
+        "warm": false
+      },
+      {
+        "benchmark": "bounded_code",
+        "generated_tokens_including_eot": 124,
+        "genuine_eot": true,
+        "stop_token_id": 106,
+        "native_ttft_seconds": 0.7156724999949802,
+        "first_visible_api_seconds": 1.2784456250083167,
+        "total_api_seconds": 27.670460207998985,
+        "decode_tokens_per_second": 4.7526096886490095,
+        "median_decode_gap_ms": 206.99462499760557,
+        "physical_system_ssd_read_bytes_during_turn": 4644864,
+        "model_placement_seconds": 0,
+        "remote_layer_hashes": 1488,
+        "independent_reference_boundary_checks": 9,
+        "warm": true
+      },
+      {
+        "benchmark": "short_factual",
+        "generated_tokens_including_eot": 4,
+        "genuine_eot": true,
+        "stop_token_id": 106,
+        "native_ttft_seconds": 0.5044695833348669,
+        "first_visible_api_seconds": 0.9260667500057025,
+        "total_api_seconds": 2.118511500011664,
+        "decode_tokens_per_second": 4.404230557140059,
+        "median_decode_gap_ms": 227.86312499374617,
+        "physical_system_ssd_read_bytes_during_turn": 4952064,
+        "model_placement_seconds": 0,
+        "remote_layer_hashes": 48,
+        "independent_reference_boundary_checks": 12,
+        "warm": true
+      }
+    ]
+  },
+  "cold_gui": {
+    "build": "680109",
+    "interface": "actual Bionic local GUI integration",
+    "generated_tokens_including_eot": 124,
+    "genuine_eot": true,
+    "native_ttft_seconds": 0.9294521666597575,
+    "api_elapsed_seconds": 45.740727209005854,
+    "placement_seconds": 8.84601341666712,
+    "decode_tokens_per_second": 4.110661772053905,
+    "physical_system_ssd_read_bytes_during_turn": 14163968,
+    "all_10_bounded_code_tests_pass": true,
+    "strict_zero_both": true
+  },
+  "limitations": [
+    "No 30/30 resident claim for Normal; four Pro layers streamed by design.",
+    "SSD bytes are physical whole-system counters, not per-file proof of model reload.",
+    "Warm API first-visible timing is not GUI rendering time.",
+    "Raw receipts and actual user inputs are private and omitted."
+  ]
+}
