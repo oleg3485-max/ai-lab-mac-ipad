@@ -1,0 +1,18 @@
+{
+  "README.md": "98f7ee26687ce83258365b4f9313011669b2819ba68e2c9cabeb9592be54b991",
+  "benchmark.json": "d4ddac11085b7a936a808d61454b98f5dd38eda6de34160bcf0c60a68525ec22",
+  "licenses/MLX-MIT.txt": "ccfab7ccb2ea306f71531c8ca77bb55507606cd90768b1e32b8b52ab5b48cf01",
+  "licenses/MLX-SWIFT-MIT.txt": "44326a4ea062241ae6fc26ee2ec90bdc81af7eb7b9d3966181b733fa69d42057",
+  "licenses/SWIFT-NUMERICS-APACHE-2.txt": "770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55",
+  "source/GemmaHead.swift": "82a3aba87080ddb2202f14b2b14cbd97fa26f860cdcb4a5b6fd2997f259a57f5",
+  "source/GemmaMath.swift": "3afccde3e986823a04cd16140177956771c826b9af8da1bd2885e2519684c375",
+  "source/GemmaResident.swift": "eb90748a8c397a91736879a4b9dab179fb7cef03ecb6aea6b0b4c56cc1919fd6",
+  "source/GemmaSession.swift": "1a416833ebf66278c13e7bf3d21f6bb6e977d7240b3649b0337ebee54ce768c2",
+  "source/GemmaTCPChannel.swift": "4eb9d853cefdfc4e1d3222242efdac4c0786a218464aef5828b114a9ec416554",
+  "source/GemmaWorkerApp.swift": "5ddc9962270538ecb8a9c8f2b702b1b1d7e5714c5b1a36a180560f64bcba822b",
+  "source/MacRunnerChatColdCap14_680109.swift": "46c66678197784a3feb3137f9cc4a762a258c471930aa5a55960ad79af104a19",
+  "source/MacRunnerWarm680110_PhaseAware.swift": "032bbea86a452f6599efdc0683658f3ba4748598034173e148f28275bca05e0d",
+  "source/WarmProtocolTest.swift": "5928a75aff9543f7630e53f3625ee5db3a3779bbdcf1cdf43104dd12947deb28",
+  "source/WarmTurnProtocol.swift": "f7ac80646716f5d179dd7291d2866fae29d67374fd46e263e797eaa7cc529065",
+  "source/mlx-metal-gemma-scoped.patch": "e0a977f946d8f1194fed5d8853705ecdd888e70c05006cd6d8ba850887e74216"
+}
