@@ -1,0 +1,17 @@
+# AI LAB — Gemma MAX CONTROL 680122
+
+Experimental, dedicated-resource benchmark branch; NOT the daily Normal configuration. This source-only research snapshot documents local Google Gemma 4 26B-A4B Instruct MLX INT4 split between an Apple M6 MacBook Pro (24 GiB unified memory) and iPad Pro M5 (nominal 12 GB). Direct authenticated wired TCP; no cloud, iPhone or MacBook Air computation.
+
+## Physically verified result
+
+Five resident-cap experiments used identical three prompt classes, context320/output128 (thinking off), Pro18+iPad12 assignment. Pro resident14→18, iPad12 fixed. The cap18 reference (680120) reached 30/30 resident, no streamed layer loads, one cold placement, two true warm responses, three genuine EOT and strict zero. The separate telemetry-only baseline (680121) mapped resident-layer block/readback/guard/SHA/sync wall time. The optimized 680122 changes only compiled-activation lifetime: reuse the same compiled activation inside a resident segment for one turn and release before reset/clear. All 5,610 recorded layer output hashes matched 680121 exactly, and all three actual responses ended with EOT. Pooled median native decode gap improved from 151.623 to 142.951 ms/token (5.72%). Do not interpret this as a guaranteed speed on other hardware.
+
+See benchmark.json and benchmark.csv for the physically measured progression, per-prompt timings, actual whole-system SSD counters, memory, and exact reference counts. Pooled median excludes TTFT, with 184 intervals from three responses per run. First visible API timing is not GUI rendering timing. Cold/prospective resource software settings were experimental; absolute Pro runtime floor 5.25 GiB, independent memory pressure, swapout, thermal, Metal, mobile warning, exact numeric SHA, typed/HMAC transport and strict-zero protections were maintained. Warm local API verified, NOT warm GUI. The Max branch is not installed as an everyday default.
+
+## Source and limitations
+
+The reference Swift sources include model arithmetic, activation lifetime, transport/session checks, resident weights, Mac native runner, iPad worker UI, and scoped MLX Metal patch. The patch implements reference-equivalent partition dispatch only for the validated model shape policy at context320, not global GPU spoofing. For reproduction, obtain legal Gemma weights and tokenizer, use compatible MLX Swift/MLX 0.32.5 and Xcode/signing, build authenticated coordinator/session adapter and layer-package pipeline, and verify independent numerical references and device resource admission. This is a source excerpt and benchmark, not a turnkey install or full Bionic integration. No proprietary coordinator, model weights, authentication material, raw prompts or device-specific identifiers, signed applications, binaries or provisioning profiles are distributed.
+
+## Attribution
+
+Google Gemma model and prompt documentation: https://ai.google.dev/gemma/docs/core/model_card_4 and https://huggingface.co/google/gemma-4-26B-A4B-it; use upstream model terms. MLX https://github.com/ml-explore/mlx (Apple, MIT); MLX Swift https://github.com/ml-explore/mlx-swift (MIT); reference model/tokenizer implementations https://github.com/ml-explore/mlx-swift-lm and https://github.com/ml-explore/mlx-lm; Swift Numerics https://github.com/apple/swift-numerics. Upstream licenses included. Original project source follows repository license; third-party notices retained.
