@@ -1,0 +1,230 @@
+--- a/mlx/backend/metal/quantized.cpp
++++ b/mlx/backend/metal/quantized.cpp
+@@ -13,10 +13,35 @@
+ #include "mlx/fast_primitives.h"
+ #include "mlx/primitives.h"
+ #include "mlx/utils.h"
++#include <cstdio>
++#include <stdexcept>
++#include <cstdlib>
++#include <cstring>
++#include <cstdarg>
++#include <fcntl.h>
++#include <unistd.h>
++#include <sys/stat.h>
+ 
+ namespace mlx::core {
+ 
+ namespace {
++
++static void gemma_audit_trace(const char* fmt, ...) {
++  char line[768];
++  va_list args;va_start(args,fmt);
++  const int count=std::vsnprintf(line,sizeof(line),fmt,args);va_end(args);
++  if (count<1 || count>=static_cast<int>(sizeof(line))) return;
++  std::fprintf(stderr,"%s",line);
++  const char* path=std::getenv("GEMMA_CANONICAL_LOG");
++  if (!path) return;
++  const int fd=::open(path,O_WRONLY|O_APPEND|O_CREAT|O_NOFOLLOW,0600);
++  if (fd<0) return;struct stat st {};
++  if (::fstat(fd,&st)==0 && S_ISREG(st.st_mode) && st.st_size>=0 &&
++      st.st_size+count<=1048576) {
++    (void)::write(fd,line,static_cast<size_t>(count));
++  }
++  ::close(fd);
++}
+ 
+ template <typename... Args>
+ auto get_quantized_kernel_wrapped(
+@@ -32,6 +57,7 @@
+   std::string fname = ((mode == "affine") ? "affine_" : "fp_") + func;
+   template_def = get_template_definition(
+       name, fname, type, group_size, bits, std::forward<Args>(args)...);
++  gemma_audit_trace("GEMMA_KERNEL name=%s\n",name.c_str());
+   return get_quantized_kernel(d, name, template_def, mode);
+ }
+ 
+@@ -49,6 +75,7 @@
+   std::string fname = ((mode == "affine") ? "affine_" : "fp_") + func;
+   template_def = get_template_definition(
+       name, fname, type, group_size, bits, std::forward<Args>(args)...);
++  gemma_audit_trace("GEMMA_KERNEL name=%s\n",name.c_str());
+   return get_qmm_nax_kernel(d, name, template_def, mode);
+ }
+ 
+@@ -417,6 +444,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","qmv_quad",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   int B = out.size() / M / N;
+ 
+   constexpr int quads_per_simd = 8;
+@@ -476,6 +504,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","qmv",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   int B = out.size() / M / N;
+ 
+   int bn = 8;
+@@ -562,6 +591,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","qmv_wide",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   // vecs_per_tg is the per-threadgroup input-vector tile. Each tile re-reads
+   // the weights, and the affine kernel keeps every streamed vector in
+   // registers, so use one tile up to the widest tile that still fits.
+@@ -718,6 +748,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","qmv_mma",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   bool nax = metal::is_nax_available();
+   bool affine = (mode == "affine");
+   int wk = 4;
+@@ -1003,6 +1034,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","qmm_nax",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   int B = out.size() / M / N;
+ 
+   int wm = 2;
+@@ -1106,6 +1138,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","gather_qmm_nax",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   int B = out.size() / M / N;
+ 
+   int wm = 2;
+@@ -1208,6 +1241,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","qmm",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   assert(
+       (!global_scale || (transpose && !biases)) &&
+       "qmm global scale requires transposed weights without biases");
+@@ -1364,6 +1398,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","qmm_splitk_nax",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   // The staged kernel needs an 8-byte aligned activation offset.
+   auto& compute_encoder = metal::get_command_encoder(s);
+   if ((x.dtype() != float32) && (x.offset() % 8 != 0)) {
+@@ -1389,6 +1424,39 @@
+   }
+ 
+   int split_k = qmm_nax_k_partitions(M, N, K, group_size);
++  const int actual_native_split = split_k;
++  const char* canonical = std::getenv("GEMMA_CANONICAL_MODE");
++  // Gemma-only deterministic reference reduction policy. Actual GPU properties remain untouched.
++  // Reference is the physically measured M6 g18g / 12-core route, not spoofed on the worker.
++  if (canonical && std::strcmp(canonical,"Gemma4-ref-M6-12core-ctx320-v2")==0) {
++    struct GemmaShape {int n,k,bits;};
++    static constexpr GemmaShape shapes[] = {{128,2816,8}, {1024,2816,4}, {2048,2816,4}, {2112,2816,8}, {2816,2112,8}, {2816,4096,4}, {2816,8192,4}, {4096,2816,4}, {8192,2816,4}, {262144,2816,4}};
++    bool matched=false;
++    for (const auto& row:shapes) {
++      if (row.n==N && row.k==K && row.bits==bits) {matched=true;break;}
++    }
++    const int k_align=std::max(64,group_size);
++    if (!matched || M<1 || M>320 || x.dtype()!=bfloat16 || mode!="affine" ||
++        group_size!=64 || !use_qmm_nax_splitk(x,M,N,K,group_size)) {
++      throw std::invalid_argument("Gemma canonical ctx320: unsupported actual NAX split-K shape");
++    }
++    const int tiles=(N/64)*ceildiv(M,64);
++    const int reference_tgs=std::min(256,6*12*std::max(K,2048)/2048);
++    int reference_split=1;
++    while (reference_split<4 && tiles*reference_split*2<=reference_tgs &&
++           K%(reference_split*2*k_align)==0 && K/(reference_split*2)>=256) {
++      reference_split*=2;
++    }
++    if ((reference_split!=1 && reference_split!=2 && reference_split!=4) ||
++        K%(reference_split*k_align)!=0 || K/reference_split<256) {
++      throw std::invalid_argument("Gemma canonical ctx320: invalid reference split-K");
++    }
++    split_k=reference_split;
++    gemma_audit_trace(
++      "GEMMA_GENERALIZED M=%d N=%d K=%d group=%d bits=%d actual_native=%d reference_tgs=%d selected=%d\n",
++      M,N,K,group_size,bits,actual_native_split,reference_tgs,split_k);
++  }
++  gemma_audit_trace("GEMMA_SPLIT kind=nax M=%d N=%d K=%d group=%d bits=%d type=%s mode=%s native=%d selected=%d\n",M,N,K,group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str(),actual_native_split,split_k);
+   if (split_k == 1) {
+     return qmm_nax(
+         x,
+@@ -1498,6 +1566,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","qmm_splitk",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   // The split-K NAX route.
+   if (use_qmm_nax_splitk(x, M, N, K, group_size)) {
+     return qmm_splitk_nax(
+@@ -1522,6 +1591,7 @@
+   while (split_k > 1 && (K % (split_k * k_align) != 0)) {
+     split_k--;
+   }
++  gemma_audit_trace("GEMMA_SPLIT kind=legacy M=%d N=%d K=%d group=%d bits=%d type=%s mode=%s native=%d selected=%d\n",M,N,K,group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str(),split_k,split_k);
+   if (split_k <= 1) {
+     return qmm(
+         x,
+@@ -1636,6 +1706,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","gather_qmm",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   if (metal::is_nax_available() && transpose && (K % 64 == 0) &&
+       (env::enable_tf32() || x.dtype() != float32)) {
+     return gather_qmm_nax(
+@@ -1742,6 +1813,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","gather_qmv",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   int B = out.size() / M / N;
+ 
+   int bn = 8;
+@@ -1813,6 +1885,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","gather_qvm",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   int B = out.size() / M / N;
+ 
+   constexpr int num_simdgroups = 2;
+@@ -1882,6 +1955,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","gather_qmm_rhs_nax",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x_.dtype()).c_str(),mode.c_str());
+   // Start by normalizing the indices
+   array indices = ensure_row_contiguous(indices_, d, s);
+ 
+@@ -1963,6 +2037,7 @@
+ 
+   // Get and set the kernel
+   auto& compute_encoder = metal::get_command_encoder(s);
++  gemma_audit_trace("GEMMA_KERNEL name=%s\n",hash_name.c_str());
+   auto kernel = get_gather_qmm_nax_kernel(
+       d,
+       kname,
+@@ -2021,6 +2096,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","gather_qmm_rhs",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x_.dtype()).c_str(),mode.c_str());
+   if (metal::is_nax_available() &&
+       (env::enable_tf32() || x_.dtype() != float32)) {
+     return gather_qmm_rhs_nax(
+@@ -2174,6 +2250,7 @@
+     metal::Device& d,
+     const Stream& s,
+     const std::string& mode) {
++  gemma_audit_trace("GEMMA_ROUTE fn=%s arch=%s gen=%d cores=%d M=%d N=%d K=%d B=%zu group=%d bits=%d type=%s mode=%s\n","dispatch_qmv",std::string(d.get_architecture()).c_str(),d.get_architecture_gen(),metal::gpu_core_count(),M,N,K,static_cast<size_t>(out.size()/M/N),group_size,bits,get_type_string(x.dtype()).c_str(),mode.c_str());
+   // It is a qmv with a small inner dimension so route to qmv_quad kernel
+   if ((K == 128 || (K == 64 && bits >= 2)) && is_power_of_2(bits) &&
+       !global_scale) {
