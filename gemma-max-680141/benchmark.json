@@ -1,0 +1,56 @@
+{
+  "status": "EXPERIMENTAL_PHYSICAL_LONG_EOS_NOT_DAILY",
+  "hardware": {
+    "mac": "MacBook Pro M6 24 GiB",
+    "ipad": "iPad Pro M5"
+  },
+  "model": "Gemma 4 26B-A4B Instruct MLX INT4",
+  "build_iPad": 680135,
+  "hostMaxProfile": 680141,
+  "context": 2048,
+  "output_cap": 1024,
+  "placement": {
+    "pro": 18,
+    "ipad": 12,
+    "resident": 30,
+    "streamed": 0
+  },
+  "long_response": {
+    "input_tokens": 168,
+    "generated_tokens": 952,
+    "finish": "stop",
+    "genuine_eos": true,
+    "stop_id": 106,
+    "decode_tokens_per_second": 6.504301154943243,
+    "native_elapsed_s": 150.34780787500495,
+    "api_elapsed_s": 165.4728386670031,
+    "first_visible_api_s": 18.58353570800682,
+    "native_ttft_s": 4.1368657083367,
+    "physical_ssd_read_bytes": 10145792,
+    "exact_remote_layer_execution_hashes": 11424,
+    "reference_prefix_checks": 9,
+    "strict_zero_both_after_session": true
+  },
+  "prior_practical_composed_680135": {
+    "cases_passed": 415,
+    "cases_total": 415,
+    "model_generated_code_only": true,
+    "manual_code_changes": false
+  },
+  "normal_680134": {
+    "context": 2048,
+    "output_cap": 512,
+    "exact_code_tests": 105,
+    "decode_tps": [
+      6.2160687890192925,
+      5.8289013443238495
+    ],
+    "strict_zero_both": true
+  },
+  "limitations": [
+    "One long EOS at this MAX profile, not a 2-hour everyday stability test.",
+    "2560/1024 reached output limit; 3072/1024 no complete physical PASS.",
+    "No COMFORT claim; daily Normal retained.",
+    "Not a Geekbench result; measurements are project-specific native/API metrics."
+  ]
+}
